@@ -20,9 +20,11 @@ class ComponentKindTest {
         assertEquals(1, BackendKind.Cve2026_43499.wire)
         assertEquals(2, BackendKind.Cve2026_64560.wire)
         assertEquals(3, BackendKind.Cve2026_145930.wire)
+        assertEquals(4, BackendKind.Cve2026_99235.wire)
         assertEquals("cve_2026_43499", BackendKind.Cve2026_43499.token)
         assertEquals("cve_2026_64560", BackendKind.Cve2026_64560.token)
         assertEquals("cve_2026_145930", BackendKind.Cve2026_145930.token)
+        assertEquals("cve_2026_99235", BackendKind.Cve2026_99235.token)
     }
 
     @Test
@@ -31,6 +33,7 @@ class ComponentKindTest {
         assertTrue(ComponentAvailability.frontendAvailable(FrontendKind.UmhForward))
         assertTrue(ComponentAvailability.backendAvailable(BackendKind.Cve2026_43499))
         assertTrue(ComponentAvailability.backendAvailable(BackendKind.Cve2026_145930))
+        assertTrue(ComponentAvailability.backendAvailable(BackendKind.Cve2026_99235))
         assertFalse(ComponentAvailability.backendAvailable(BackendKind.Cve2026_64560))
     }
 }

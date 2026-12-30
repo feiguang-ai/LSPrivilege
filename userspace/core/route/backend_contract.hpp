@@ -44,7 +44,7 @@ namespace lsprivilege::runtime {
      * test walks it and checks every entry against the catalogue. */
     using BackendIdentityList =
         std::tuple<backend::Cve2026_43499, backend::Cve2026_64560,
-                   backend::Cve2026_145930>;
+                   backend::Cve2026_145930, backend::Cve2026_99235>;
 
     template <class Fn, class... Bs>
     constexpr void for_each_backend(Fn &&fn, std::tuple<Bs...> *) {
@@ -60,6 +60,7 @@ namespace lsprivilege::runtime {
     static_assert(BackendIdentity<backend::Cve2026_43499>);
     static_assert(BackendIdentity<backend::Cve2026_64560>);
     static_assert(BackendIdentity<backend::Cve2026_145930>);
+    static_assert(BackendIdentity<backend::Cve2026_99235>);
 } // namespace lsprivilege::runtime
 
 #endif

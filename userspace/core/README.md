@@ -7,10 +7,12 @@ LSPrivilege compiles each supported frontend/backend/middleware combination as a
 | Component | Available | Unavailable placeholder |
 | --- | --- | --- |
 | Frontend: startup and handoff | `root_child`, `umh_forward` | |
-| Backend: vulnerability and write stages | `cve_2026_43499`, `cve_2026_145930` | `cve_2026_64560` |
+| Backend: vulnerability and write stages | `cve_2026_43499`, `cve_2026_145930`, `cve_2026_99235` | `cve_2026_64560` |
 | Middleware: one write's route | `select_stack`, `tcp_zerocopy`, `multicast_waiter` | |
 
 `cve_2026_145930` is the DirtyWrap backend (`session/backend/cve_2026_145930/`), paired with the `umh_forward` frontend (`session/umh_forward_frontend.cpp`) and `route::NoMiddlewarePolicy` instead of a route middleware.
+
+`cve_2026_99235` is the tracefs histogram UAF backend (`session/backend/cve_2026_99235_backend.*`), paired with `root_child` and `route::NoMiddlewarePolicy`. Its exploit procedure, in-process CVE-2026-98499 Wacom oracle and guard cleanup are native C++/C code in `session/backend/cve_2026_99235/`; there is no external exploit helper binary. Target values and source-built guard modules come from `third_party/cve_2026_99235/profiles/` via a build-generated table. The policy forks only to isolate credential replacement and the late-load exit from the run-state channel; there is no PI middleware or fallback route.
 
 The UMH handoff is split into the protocol-agnostic `platform::MarkerGate` (exclusive setup, ready/go/cancel/dispatched markers, bounded waits, explicit cleanup) and the DirtyWrap-owned protocol spec (`session/backend/cve_2026_145930/umh_gate.*`: gate naming, forwarder script bytes, path-field capacity). `session/umh_gate_service.*` holds the shared cancel/cleanup release shell used by the backend failure path and the frontend.
 
@@ -25,6 +27,7 @@ The UMH handoff is split into the protocol-agnostic `platform::MarkerGate` (excl
 | `route/*_route.{h,cpp}` | Route implementations and Android hook bodies. |
 | `session/backend/cve_2026_43499_backend.*` | W1/W2/W3 steps templated on middleware, instantiated for each catalogued route. |
 | `session/backend/cve_2026_145930_backend.*`, `session/backend/cve_2026_145930/` | DirtyWrap backend (`cve_2026_145930`) procedure and supporting components. |
+| `session/backend/cve_2026_99235_backend.*`, `session/backend/cve_2026_99235/` | Exact-profile tracefs histogram UAF backend (`cve_2026_99235`), native in-process exploit, Wacom oracle and target table; source profiles/guard module live under `third_party/cve_2026_99235/`. |
 | `session/umh_forward_frontend.cpp` | `umh_forward` frontend built on the shared platform marker gate. |
 
 ## Directories

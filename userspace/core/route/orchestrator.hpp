@@ -6,6 +6,7 @@
 #include "route/route_policy.hpp"
 #include "session/backend/cve_2026_43499_backend.hpp"
 #include "session/backend/cve_2026_145930_backend.hpp"
+#include "session/backend/cve_2026_99235_backend.hpp"
 #include "session/exploit_session.hpp"
 #include "session/root_child_frontend.hpp"
 
@@ -49,6 +50,14 @@ namespace lsprivilege::runtime {
                                    session::backend::DirtyWrapPolicy,
                                    route::NoMiddlewarePolicy>;
                 static_assert(P::target == DispatchTarget::UmhForward_Cve145930_NoMiddleware,
+                              "dispatch case must match the pipeline's target");
+                return P::run(exploit_session, decoded, debug_dir, force_attack);
+            }
+            case DispatchTarget::RootChild_Cve202699235_NoMiddleware: {
+                using P = Pipeline<session::frontend::RootChildPolicy,
+                                   session::backend::Cve2026_99235Policy,
+                                   route::NoMiddlewarePolicy>;
+                static_assert(P::target == DispatchTarget::RootChild_Cve202699235_NoMiddleware,
                               "dispatch case must match the pipeline's target");
                 return P::run(exploit_session, decoded, debug_dir, force_attack);
             }

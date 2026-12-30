@@ -820,15 +820,14 @@ private fun MainContent(
         }
         item(key = "run") {
             val dirtyBlocked = state.supportState == SupportState.DIRTY_REBOOT_REQUIRED
-            val genericRunnable = state.supportState == SupportState.GENERIC_AVAILABLE &&
-                state.probeQueue.isNotEmpty()
+            val queueRunnable = state.probeQueue.isNotEmpty()
             val runnable = !dirtyBlocked &&
-                (genericRunnable || (state.kernelSupported && state.executionHasProfile)) &&
+                (queueRunnable || (state.kernelSupported && state.executionHasProfile)) &&
                 (!state.shizukuEnabled || state.shizukuStatus == ShizukuStatus.READY)
             RunButton(
                 running = state.running,
                 supported = runnable,
-                profileValid = !dirtyBlocked && (genericRunnable || state.profileInvalidPaths.isEmpty()),
+                profileValid = !dirtyBlocked && (queueRunnable || state.profileInvalidPaths.isEmpty()),
                 labelRes = R.string.action_run,
                 onClick = actions::onRun,
                 onBlockedClick = actions::onProfileInvalid,

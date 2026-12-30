@@ -1,0 +1,22 @@
+[package]
+name = "cve99235-hongkong"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+# Derived from Yunnijian/CVE-2026-99235 (MPL-2.0), itself based on
+# Aoki-Shinshi/CVE-2026-99235.  This is the local hongkong/g805aa6 adaptation.
+repository = "https://github.com/Yunnijian/CVE-2026-99235"
+readme = "../README.md"
+description = "CVE-2026-99235 exact-profile 6.18.21 port: 99163 read, hist UAF reclaim, guard-backed CFI-legal write, fake cred, guard cleanup and KernelSU late-load."
+
+
+[[bin]]
+name = "cve99235-hongkong"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

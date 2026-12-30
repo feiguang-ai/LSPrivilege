@@ -21,6 +21,7 @@ namespace lsprivilege::runtime {
         Cve2026_43499 = 1,
         Cve2026_64560 = 2,
         Cve2026_145930 = 3,
+        Cve2026_99235 = 4,
     };
 
     /* Middleware reuses the profile route enum: the three tactics are exactly
@@ -41,7 +42,8 @@ namespace lsprivilege::runtime {
 
     [[nodiscard]] constexpr bool backend_available(BackendKind kind) noexcept {
         return kind == BackendKind::Cve2026_43499 ||
-               kind == BackendKind::Cve2026_145930;
+               kind == BackendKind::Cve2026_145930 ||
+               kind == BackendKind::Cve2026_99235;
     }
 
     [[nodiscard]] constexpr bool middleware_available(MiddlewareKind kind) noexcept {
@@ -62,6 +64,11 @@ namespace lsprivilege::runtime {
         if (selection.frontend == FrontendKind::RootChild &&
             selection.backend == BackendKind::Cve2026_43499) {
             return middleware_available(selection.middleware);
+        }
+        if (selection.frontend == FrontendKind::RootChild &&
+            selection.backend == BackendKind::Cve2026_99235 &&
+            selection.middleware == MiddlewareKind::Auto) {
+            return true;
         }
         return selection.frontend == FrontendKind::UmhForward &&
                selection.backend == BackendKind::Cve2026_145930 &&
@@ -89,6 +96,7 @@ namespace lsprivilege::runtime {
         RootChild_Cve43499_TcpZerocopy,
         RootChild_Cve43499_MulticastWaiter,
         UmhForward_Cve145930_NoMiddleware,
+        RootChild_Cve202699235_NoMiddleware,
     };
 
     [[nodiscard]] constexpr DispatchTarget dispatch_target_of(
@@ -112,6 +120,11 @@ namespace lsprivilege::runtime {
             middleware == MiddlewareKind::Auto) {
             return DispatchTarget::UmhForward_Cve145930_NoMiddleware;
         }
+        if (frontend == FrontendKind::RootChild &&
+            backend == BackendKind::Cve2026_99235 &&
+            middleware == MiddlewareKind::Auto) {
+            return DispatchTarget::RootChild_Cve202699235_NoMiddleware;
+        }
         return DispatchTarget::None;
     }
 
@@ -131,6 +144,7 @@ namespace lsprivilege::runtime {
             case BackendKind::Cve2026_43499: return "cve_2026_43499";
             case BackendKind::Cve2026_64560: return "cve_2026_64560";
             case BackendKind::Cve2026_145930: return "cve_2026_145930";
+            case BackendKind::Cve2026_99235: return "cve_2026_99235";
         }
         return "unknown";
     }

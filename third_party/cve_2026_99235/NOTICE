@@ -1,0 +1,33 @@
+CVE-2026-99235 — Xiaomi 18 Pro (hongkong / g805aa6) adaptation
+Copyright (c) 2026. Licensed under the Mozilla Public License, Version 2.0
+(see LICENSE).
+
+Derived from:
+  Yunnijian/CVE-2026-99235 (MPL-2.0)
+    - driver/src/main.rs adapted from tools/cve99235/src/main.rs
+    - tools/guard-cleanup/* from tools/guard-cleanup/*
+    - tools/w61821t/* from tools/w61821t/W61821T_plant.c
+  Aoki-Shinshi/CVE-2026-99235 (MPL-2.0)
+    - upstream 6.12.58 harness on which the Yunnijian port is based
+
+Static analysis reference (no runtime code copied):
+  AwesomeHyper/CVE-2026-97935 (GPL-2.0-only)
+    - device/madrid_g805aa6/ksyms.txt and profiles/madrid_g805aa6.profile
+      used only to cross-check the g805aa6 kallsyms/BTF-derived metadata.
+  wmdhs12138/CVE-2026-99235-vivo-5.15.197 (MPL-2.0)
+    - kprobe-on-__arm64_sys_gettid batched read technique adapted (with
+      hongkong-specific tracefs trigger lifecycle/cleanup); its 5.15 holder
+      architecture is not used.
+  LSPosed/LSPrivilege (GPL-3.0-or-later)
+    - consulted for background only.
+
+Target-specific changes in this adaptation:
+  - profile/constants for Xiaomi 18 Pro hongkong g805aa6
+    (6.18.21-android17-5-g805aa6adea19-abogki576585092-4k) and Xiaomi 18 venice
+    gc3cd730ba182 (6.18.21-android17-5-gc3cd730ba182-abogki584816548-4k)
+  - official KernelSU v3.3.2 me.weishu.kernelsu manager handling
+  - clean guard-cleanup KO rebuilt with target vermagic/CRC/KCFI
+  - _exit after KernelSU late-load (policy reload remaps fake-cred SID)
+  - preflight release/slide checks and host-side verification scripts
+  - guard tail-walk discovery and shell-usable persistent kprobe reader
+  - preflight KCFI/selinux_state sanity read; kprobe/tracefs cleanup checks

@@ -18,6 +18,7 @@ LSPrivilege 是一款面向 Android 的模块化内核临时提权工具，用�
 |---|---|---|
 | CVE-2026-43499 | 精确匹配 `uname -r` 的 offset profile | PI-futex 竞态路线；已验证内核见[支持设备列表](docs/kernel_profiles/SUPPORTED_DEVICES_ZH.md)。 |
 | CVE-2026-145930 / DirtyWrap | 单个实验性 `dirtywrap-default` V2 策略，按 KMI 的 `SUBLEVEL` 范围匹配 | 洁净室实现，自动按 KMI 选择 DDK 模块。范围匹配仅是探测候选，不代表设备受支持。 |
+| CVE-2026-99235 | 精确 `uname -r` 策略，profile 驱动的 native C++ 后端 | 实验性 tracefs histogram UAF 后端；仅支持 shell 域（Shizuku/CLI），按 profile release 匹配，每次 boot 最多尝试一次。 |
 
 [支持设备列表](docs/kernel_profiles/SUPPORTED_DEVICES_ZH.md)仅涵盖 CVE-2026-43499；CVE-2026-43499 要求 `uname -r` 精确匹配。
 

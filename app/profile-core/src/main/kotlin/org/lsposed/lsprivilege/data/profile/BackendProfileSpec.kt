@@ -91,6 +91,7 @@ object BackendRegistry {
         BackendKind.Cve2026_43499 -> Cve2026_43499Spec
         BackendKind.Cve2026_64560 -> GenericPlaceholderBackendSpec(BackendKind.Cve2026_64560)
         BackendKind.Cve2026_145930 -> DirtyWrapSpec
+        BackendKind.Cve2026_99235 -> Cve2026_99235Spec
     }
 
     fun allSpecs(): List<BackendProfileSpec> = BackendKind.entries.map(::specFor)
@@ -309,6 +310,97 @@ object DirtyWrapSpec : BackendProfileSpec {
         is Int -> value.toLong()
         is Long -> value
         else -> null
+    }
+
+    private fun declaresFallback(node: Any?): Boolean = when (node) {
+        null -> false
+        is String -> node != "none"
+        is Map<*, *> -> {
+            val to = node["to"]
+            node.containsKey("route") ||
+                (to != null && to != "none") ||
+                node.keys.any { it != "to" }
+        }
+        else -> true
+    }
+}
+
+/**
+ * CVE-2026-99235 backend (`cve_2026_99235`): tracefs histogram UAF, guard-backed
+ * static_call writes, fake credential, guard cleanup and KernelSU late-load.
+ * The exploit is native C++/C code linked into liblsprivilege.so (in-process
+ * Wacom oracle, tracefs UAF, guard writes, cleanup and late-load), selected by
+ * the exact profile release and executed from the shell domain (Shizuku/CLI).
+ * There is no independent helper binary, PI middleware, route or fallback, and
+ * the Linux-only exact-build strategy carries no backend-private numeric
+ * fields.
+ */
+object Cve2026_99235Spec : BackendProfileSpec {
+    override val kind: BackendKind = BackendKind.Cve2026_99235
+    override val defaultFrontend: FrontendKind = FrontendKind.RootChild
+    override val allowedFrontends: Set<FrontendKind> = setOf(FrontendKind.RootChild)
+    override val allowedRoutes: List<RouteKind> = emptyList()
+    override val capabilities: BackendCapabilities = BackendCapabilities(
+        needsCpuPair = false,
+        supportsFallbackRoute = false,
+        supportsOfflineImageExtract = false,
+        supportsLegacyV1Import = false,
+        supportsAutoProbe = true,
+    )
+    override val runSteps: List<String> = listOf("preflight", "exploit", "handoff")
+    override val allowedTopLevelKeys: Set<String> = BackendRegistry.CommonV2TopLevelKeys
+    override val generalExecutionPaths: List<String> = BackendRegistry.CommonHandoffExecutionPaths
+
+    override fun validate(
+        profile: Map<String, Any?>,
+        route: String?,
+        fallbackTo: String?,
+    ): List<ConfigError> {
+        val errors = mutableListOf<ConfigError>()
+        for (key in profile.keys) {
+            if (key !in allowedTopLevelKeys) {
+                errors += ConfigError(key, "unknown top-level key")
+            }
+        }
+        val version = SchemaNormalizer.schemaVersionOf(profile)
+        if (!SchemaNormalizer.isSupportedVersion(version)) {
+            errors += ConfigError("schema_version", "unsupported schema_version $version")
+        }
+        val id = (profile["id"] as? String) ?: (profile["release"] as? String)
+        if (id.isNullOrBlank()) {
+            errors += ConfigError("id", "missing strategy id")
+        }
+        val pipeline = profile["pipeline"] as? Map<*, *>
+        val pipelineFrontend = pipeline?.get("frontend")
+        if (pipelineFrontend != null &&
+            (pipelineFrontend !is String ||
+                FrontendKind.fromToken(pipelineFrontend) != FrontendKind.RootChild)
+        ) {
+            errors += ConfigError(
+                "pipeline.frontend",
+                "${kind.token} requires frontend ${FrontendKind.RootChild.token}",
+            )
+        }
+        val frontend = profile["frontend"]
+        if (frontend != null &&
+            (frontend !is String || FrontendKind.fromToken(frontend) != FrontendKind.RootChild)
+        ) {
+            errors += ConfigError(
+                "frontend",
+                "${kind.token} requires frontend ${FrontendKind.RootChild.token}",
+            )
+        }
+        if (route != null || profile["route"] != null || pipeline?.get("route") != null) {
+            errors += ConfigError("route", "${kind.token} does not support routes")
+        }
+        if ((fallbackTo != null && fallbackTo != "none") ||
+            declaresFallback(profile["fallback"]) ||
+            declaresFallback(pipeline?.get("fallback"))
+        ) {
+            errors += ConfigError("fallback.to", "${kind.token} does not support fallback routes")
+        }
+        errors += ProfileResolver.validateRequires(profile)
+        return errors
     }
 
     private fun declaresFallback(node: Any?): Boolean = when (node) {

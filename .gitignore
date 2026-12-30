@@ -9,3 +9,9 @@ target/
 __pycache__/
 *.jks
 *.keystore
+
+# CVE-2026-99235 generated / retired assets
+third_party/cve_2026_99235/prebuilt/
+third_party/cve_2026_99235/driver/assets/
+third_party/cve_2026_99235/tools/guard-cleanup/*.o
+third_party/cve_2026_99235/tools/guard-cleanup/*.ko

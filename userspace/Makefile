@@ -55,6 +55,9 @@ CXX_SRCS := \
   core/session/umh_gate_service.cpp \
   core/session/backend/cve_2026_43499_backend.cpp \
   core/session/backend/cve_2026_145930_backend.cpp \
+  core/session/backend/cve_2026_99235_backend.cpp \
+  core/session/backend/cve_2026_99235/exploit.cpp \
+  core/session/backend/cve_2026_99235/targets.cpp \
   core/session/backend/cve_2026_145930/ktls_page_cache_writer.cpp \
   core/session/backend/cve_2026_145930/ktls_platform_linux.cpp \
   core/session/backend/cve_2026_145930/crash_dump_bridge.cpp \
@@ -76,12 +79,16 @@ CXX_SRCS := \
 ASM_SRCS := \
   core/session/backend/cve_2026_145930/payloads/init_hook_aarch64.S
 
+C_SRCS := \
+  core/session/backend/cve_2026_99235/cve_98499_oracle.c
+
 # Generated output stays in the repository-root build/ directory; this Makefile
 # lives in userspace/ and is expected to run from there (`make -C userspace ...`).
 BUILD_ROOT ?= ../build
 NATIVE_BUILD_DIR := $(BUILD_ROOT)/native
 OBJS := $(patsubst %.cpp,$(NATIVE_BUILD_DIR)/%.o,$(CXX_SRCS)) \
-  $(patsubst %.S,$(NATIVE_BUILD_DIR)/%.o,$(ASM_SRCS))
+  $(patsubst %.S,$(NATIVE_BUILD_DIR)/%.o,$(ASM_SRCS)) \
+  $(patsubst %.c,$(NATIVE_BUILD_DIR)/%.o,$(C_SRCS))
 
 # Native interface and target headers (up to 4 levels deep) trigger a rebuild.
 HDRS := $(wildcard core/*.h core/*.hpp core/*/*.h core/*/*.hpp core/*/*/*.h core/*/*/*.hpp core/*/*/*/*.h core/*/*/*/*.hpp)
@@ -91,7 +98,8 @@ TARGET_CONFIG ?= kernel/target.h
 
 CXXFLAGS := -O2 -flto -Wall -Wextra -Wconversion -Wsign-conversion \
   -Wno-unused-parameter -Wno-sign-compare -Wno-unused-function \
-  -Icore -DTARGET_CONFIG_H=\"$(TARGET_CONFIG)\" -std=c++23 -fno-rtti
+  -Icore -I../build/generated -DTARGET_CONFIG_H=\"$(TARGET_CONFIG)\" -std=c++23 -fno-rtti
+CFLAGS := -O2 -fPIE -Icore -DCVE99235_ORACLE_LIBRARY -Wno-unused-function
 LDFLAGS := -fPIE -pie -pthread -flto -static-libstdc++
 
 HOST_CXX ?= c++
@@ -127,6 +135,10 @@ $(NATIVE_BUILD_DIR)/%.o: %.cpp $(HDRS)
 $(NATIVE_BUILD_DIR)/%.o: %.S Makefile
 	@mkdir -p $(dir $@)
 	$(NDK_CC) -c $< -o $@
+
+$(NATIVE_BUILD_DIR)/%.o: %.c $(HDRS)
+	@mkdir -p $(dir $@)
+	$(NDK_CC) $(CFLAGS) -c $< -o $@
 
 .PHONY: target-constants-test native-resource-test native-host-tests host-attack-dataflow-test lint-tidy
 
@@ -199,7 +211,7 @@ lint-tidy:
 	@status=0; for f in $(CXX_SRCS); do \
 	  $(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/bin/clang-tidy "$$f" \
 	    --warnings-as-errors='*' -- \
-	    -std=c++23 -fno-rtti -Icore \
+	    -std=c++23 -fno-rtti -Icore -I../build/generated \
 	    --target=aarch64-linux-android$(API) \
 	    --sysroot=$(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/sysroot \
 	    -DTARGET_CONFIG_H=\"$(TARGET_CONFIG)\" || status=1; \

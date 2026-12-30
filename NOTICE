@@ -18,3 +18,19 @@ artifacts are vendored in this repository.
 Files under kernel/cve_2026_145930 remain licensed under GPL-2.0-only under the
 existing kernel license (kernel/LICENSE). All other parts of the repository
 remain licensed under GPL-3.0-or-later (LICENSE).
+
+CVE-2026-99235 backend provenance
+
+The files under third_party/cve_2026_99235 are licensed under MPL-2.0 (see
+third_party/cve_2026_99235/LICENSE) and are derived from:
+
+  Yunnijian/CVE-2026-99235 (MPL-2.0)
+  Aoki-Shinshi/CVE-2026-99235 (MPL-2.0)
+
+The guard cleanup module and the CVE-2026-98499 Wacom oracle were also adapted
+from the Yunnijian reference; the persistent kprobe read technique was adapted
+from wmdhs12138/CVE-2026-99235-vivo-5.15.197 (MPL-2.0). The exploit procedure
+and Wacom oracle are compiled into liblsprivilege.so as native C++/C code; no
+independent exploit helper binary is built or shipped. This backend is not a
+clean-room implementation yet. No prebuilt helper binary, oracle binary or
+kernel module is committed; build.py compiles the guard module from source.

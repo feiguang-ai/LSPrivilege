@@ -251,6 +251,7 @@ data class NativeProfileDocument(
         private const val BackendCve202643499: UShort = 1u
         private const val BackendCve20264560: UShort = 2u
         private const val BackendCve2026145930: UShort = 3u
+        private const val BackendCve202699235: UShort = 4u
         private const val HeaderSize = 16
         private const val Reserved: UShort = 0u
 
@@ -321,7 +322,9 @@ data class NativeProfileDocument(
             if (BackendKind.fromWire(backend.toInt()) == null) return null
             val kind = RouteKind.fromWire(middleware.toUInt())
             if (backend == BackendCve202643499 && kind == null) return null
-            if (backend == BackendCve2026145930 && middleware.toUInt() != 0u) return null
+            if ((backend == BackendCve2026145930 || backend == BackendCve202699235) &&
+                middleware.toUInt() != 0u
+            ) return null
             val releaseLength = buffer.short.toInt() and 0xffff
             buffer.short // reserved
             if (buffer.remaining() < releaseLength + 2) return null

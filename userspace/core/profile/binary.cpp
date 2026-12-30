@@ -279,7 +279,7 @@ namespace lsprivilege::binary_profile {
              * is rejected instead of being inferred. DirtyWrap has no PI
              * middleware and requires route 0; the other known backends keep
              * requiring one of the three real routes. */
-            if (backend == kBackendCve2026145930) {
+            if (backend == kBackendCve2026145930 || backend == kBackendCve202699235) {
                 if (out->route != profile::kRouteAuto) return -1;
             } else if (out->route != profile::kRouteTcpZerocopy &&
                        out->route != profile::kRouteSelectStack &&

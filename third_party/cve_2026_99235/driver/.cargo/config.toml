@@ -1,0 +1,4 @@
+[target.aarch64-linux-android]
+# The linker is supplied by the selected Android NDK at build time via
+# CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER; do not hardcode host paths here.
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]

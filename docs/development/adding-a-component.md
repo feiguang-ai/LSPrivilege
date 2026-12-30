@@ -3,7 +3,7 @@
 LSPrivilege fixes the execution chain at compile time through `Pipeline<Frontend, Backend, Middleware>`:
 
 - **frontend**: startup and handoff. Currently `root_child` and `umh_forward`.
-- **backend**: exploit primitives and write steps. Currently `cve_2026_43499` and `cve_2026_145930`; `cve_2026_64560` is an unavailable header-only placeholder.
+- **backend**: exploit primitives and write steps. Currently `cve_2026_43499`, `cve_2026_145930` and the exact-profile `cve_2026_99235`; `cve_2026_64560` is an unavailable header-only placeholder.
 - **middleware**: the route for one write: `select_stack` / `tcp_zerocopy` / `multicast_waiter`, plus `NoMiddlewarePolicy` for middleware-free backends.
 
 The following are the sole authorities for component selection, composition, and execution:
@@ -12,7 +12,9 @@ The following are the sole authorities for component selection, composition, and
 - Composition and dispatch: `combination_supported(selection)` lists dispatchable triples. `dispatch_target_of(frontend,
   backend, middleware)` gives the dispatch target for a complete combination. Each case in `orchestrator.hpp` locks this down with
   `static_assert(P::target == …)`. The dispatch key retains the full selection. The current catalog contains
-  `root_child × cve_2026_43499 × {the three middleware kinds}` and `umh_forward × cve_2026_145930 × NoMiddlewarePolicy`.
+  `root_child × cve_2026_43499 × {the three middleware kinds}`,
+  `umh_forward × cve_2026_145930 × NoMiddlewarePolicy`, and
+  `root_child × cve_2026_99235 × NoMiddlewarePolicy`.
   Adding a frontend or backend must also extend the `DispatchTarget` enum, mapping, and orchestrator branches. Middleware alone must not determine the pipeline.
 - Execution entry point: `Pipeline<F,B,M>::run` in `route/pipeline.hpp` checks `catalogued`,
   `MiddlewarePolicy<M>`, `FrontendExecution<F>`, and `BackendExecution<B,M>` at compile time, and returns `RunResult`.

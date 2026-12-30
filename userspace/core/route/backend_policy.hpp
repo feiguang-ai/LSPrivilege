@@ -24,9 +24,14 @@ namespace lsprivilege::runtime::backend {
         static constexpr BackendKind kind = BackendKind::Cve2026_145930;
     };
 
+    struct Cve2026_99235 final {
+        static constexpr BackendKind kind = BackendKind::Cve2026_99235;
+    };
+
     static_assert(backend_available(Cve2026_43499::kind));
     static_assert(!backend_available(Cve2026_64560::kind));
     static_assert(backend_available(Cve2026_145930::kind));
+    static_assert(backend_available(Cve2026_99235::kind));
 } // namespace lsprivilege::runtime::backend
 
 #endif

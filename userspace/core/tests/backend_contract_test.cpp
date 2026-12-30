@@ -8,6 +8,7 @@
 #include "session/backend/cve_2026_43499_backend.hpp"
 #include "session/backend/cve_2026_64560_backend.hpp"
 #include "session/backend/cve_2026_145930_backend.hpp"
+#include "session/backend/cve_2026_99235_backend.hpp"
 #include "session/root_child_frontend.hpp"
 
 #include <cassert>
@@ -23,7 +24,9 @@ int32_t main(void) {
     static_assert(BackendIdentity<runtime::backend::Cve2026_43499>);
     static_assert(BackendIdentity<runtime::backend::Cve2026_64560>);
     static_assert(BackendIdentity<runtime::backend::Cve2026_145930>);
+    static_assert(BackendIdentity<runtime::backend::Cve2026_99235>);
     static_assert(BackendIdentity<session::backend::DirtyWrapPolicy>);
+    static_assert(BackendIdentity<session::backend::Cve2026_99235Policy>);
 
     /* Execution: the available cve_2026_43499 backend provides steps for every
      * catalogued middleware and none for NoMiddlewarePolicy; the placeholder
@@ -39,6 +42,10 @@ int32_t main(void) {
     static_assert(!BackendExecution<session::backend::DirtyWrapPolicy, route::SelectPolicy>);
     static_assert(!BackendExecution<session::backend::DirtyWrapPolicy, route::TcpPolicy>);
     static_assert(!BackendExecution<session::backend::DirtyWrapPolicy, route::MulticastPolicy>);
+    static_assert(BackendExecution<session::backend::Cve2026_99235Policy, route::NoMiddlewarePolicy>);
+    static_assert(!BackendExecution<session::backend::Cve2026_99235Policy, route::SelectPolicy>);
+    static_assert(!BackendExecution<session::backend::Cve2026_99235Policy, route::TcpPolicy>);
+    static_assert(!BackendExecution<session::backend::Cve2026_99235Policy, route::MulticastPolicy>);
 
     /* NoMiddlewarePolicy is a genuine tag, not a fake route policy. */
     static_assert(route::NoMiddlewarePolicy::kind == profile::RouteKind::Auto);
@@ -54,6 +61,8 @@ int32_t main(void) {
                   runtime::backend::Cve2026_64560::kind);
     static_assert(session::backend::DirtyWrapPolicy::kind ==
                   runtime::backend::Cve2026_145930::kind);
+    static_assert(session::backend::Cve2026_99235Policy::kind ==
+                  runtime::backend::Cve2026_99235::kind);
 
     /* Pipeline is the composition entry: it enforces the backend execution
      * contract and wires the middleware policy to its dispatch target. */
@@ -69,8 +78,12 @@ int32_t main(void) {
     using DirtyWrapPipeline = runtime::Pipeline<session::frontend::UmhForwardPolicy,
                                                 session::backend::DirtyWrapPolicy,
                                                 route::NoMiddlewarePolicy>;
+    using Cve99235Pipeline = runtime::Pipeline<session::frontend::RootChildPolicy,
+                                               session::backend::Cve2026_99235Policy,
+                                               route::NoMiddlewarePolicy>;
     static_assert(SelectPipeline::catalogued && TcpPipeline::catalogued &&
-                  MulticastPipeline::catalogued && DirtyWrapPipeline::catalogued);
+                  MulticastPipeline::catalogued && DirtyWrapPipeline::catalogued &&
+                  Cve99235Pipeline::catalogued);
     static_assert(SelectPipeline::target ==
                   runtime::DispatchTarget::RootChild_Cve43499_SelectStack);
     static_assert(TcpPipeline::target ==
@@ -79,6 +92,8 @@ int32_t main(void) {
                   runtime::DispatchTarget::RootChild_Cve43499_MulticastWaiter);
     static_assert(DirtyWrapPipeline::target ==
                   runtime::DispatchTarget::UmhForward_Cve145930_NoMiddleware);
+    static_assert(Cve99235Pipeline::target ==
+                  runtime::DispatchTarget::RootChild_Cve202699235_NoMiddleware);
     static_assert(!runtime::pipeline_catalogued<session::frontend::UmhForwardPolicy,
                                                 session::backend::DirtyWrapPolicy,
                                                 route::SelectPolicy>());
@@ -154,7 +169,7 @@ int32_t main(void) {
         known++;
         assert(runtime::backend_name(B::kind) != "");
     });
-    assert(known == 3);
+    assert(known == 4);
     int32_t frontends = 0;
     runtime::for_each_frontend([&]<class F>() {
         frontends++;
@@ -164,8 +179,10 @@ int32_t main(void) {
     assert(runtime::backend_available(runtime::backend::Cve2026_43499::kind));
     assert(!runtime::backend_available(runtime::backend::Cve2026_64560::kind));
     assert(runtime::backend_available(runtime::backend::Cve2026_145930::kind));
+    assert(runtime::backend_available(runtime::backend::Cve2026_99235::kind));
     assert(runtime::backend_name(runtime::backend::Cve2026_64560::kind) == "cve_2026_64560");
     assert(runtime::backend_name(runtime::backend::Cve2026_145930::kind) == "cve_2026_145930");
+    assert(runtime::backend_name(runtime::backend::Cve2026_99235::kind) == "cve_2026_99235");
 
     puts("backend_contract_test: ok");
     return 0;

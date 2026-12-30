@@ -24,6 +24,7 @@ enum class BackendKind(val wire: Int, val token: String) {
     Cve2026_43499(1, "cve_2026_43499"),
     Cve2026_64560(2, "cve_2026_64560"),
     Cve2026_145930(3, "cve_2026_145930"),
+    Cve2026_99235(4, "cve_2026_99235"),
     ;
 
     companion object {
@@ -39,5 +40,7 @@ object ComponentAvailability {
         kind == FrontendKind.RootChild || kind == FrontendKind.UmhForward
 
     fun backendAvailable(kind: BackendKind): Boolean =
-        kind == BackendKind.Cve2026_43499 || kind == BackendKind.Cve2026_145930
+        kind == BackendKind.Cve2026_43499 ||
+            kind == BackendKind.Cve2026_145930 ||
+            kind == BackendKind.Cve2026_99235
 }

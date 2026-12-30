@@ -36,6 +36,7 @@ namespace lsprivilege::binary_profile {
     inline constexpr uint16_t kBackendCve202643499 = 1u;
     inline constexpr uint16_t kBackendCve20264560 = 2u;
     inline constexpr uint16_t kBackendCve2026145930 = 3u;
+    inline constexpr uint16_t kBackendCve202699235 = 4u;
 
     [[nodiscard]] constexpr bool frontend_known(uint16_t id) noexcept {
         return id == kFrontendRootChild || id == kFrontendUmhForward;
@@ -43,7 +44,7 @@ namespace lsprivilege::binary_profile {
 
     [[nodiscard]] constexpr bool backend_known(uint16_t id) noexcept {
         return id == kBackendCve202643499 || id == kBackendCve20264560 ||
-               id == kBackendCve2026145930;
+               id == kBackendCve2026145930 || id == kBackendCve202699235;
     }
 
     /* Component selection as decoded from the transport. v2 fills the single

@@ -18,6 +18,7 @@ LSPrivilege is a modular Android kernel privilege-escalation app for gaining tem
 |---|---|---|
 | CVE-2026-43499 | Exact `uname -r` offset profile | PI-futex race routes; verified kernels are listed in [supported devices](docs/kernel_profiles/SUPPORTED_DEVICES.md). |
 | CVE-2026-145930 / DirtyWrap | Single experimental `dirtywrap-default` V2 strategy with per-KMI `SUBLEVEL` ranges | Clean-room implementation with automatic KMI-to-DDK module selection. A range match is only a probe candidate, not proof of support. |
+| CVE-2026-99235 | Exact `uname -r` strategy with profile-driven native C++ backend | Experimental tracefs histogram UAF backend; shell domain only (Shizuku/CLI), profile-driven release matching, at most one attempt per boot. |
 
 The [supported devices](docs/kernel_profiles/SUPPORTED_DEVICES.md) list covers CVE-2026-43499 only; CVE-2026-43499 requires an exact `uname -r` match.
 

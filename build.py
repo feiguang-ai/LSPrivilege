@@ -27,6 +27,10 @@ USERSPACE_DIR = ROOT / "userspace"
 EXTRACT_DIR = ROOT / "tools" / "extract_rs"
 BUILD_DIR = ROOT / "build"
 JNILIBS_ARM64 = BUILD_DIR / "jniLibs" / "arm64-v8a"
+CVE99235_DIR = ROOT / "third_party" / "cve_2026_99235"
+CVE99235_PROFILES_DIR = CVE99235_DIR / "profiles"
+CVE99235_BUILD_DIR = BUILD_DIR / "cve_2026_99235"
+CVE99235_GENERATED_DIR = BUILD_DIR / "generated"
 PAYLOAD_SOURCE_DIR = USERSPACE_DIR / "core" / "session" / "backend" / "cve_2026_145930" / "payloads"
 PAYLOAD_BUILD_DIR = BUILD_DIR / "dirtywrap" / "payloads"
 PAYLOAD_OUTPUT_NAME = "crash_dump_helper"
@@ -49,6 +53,56 @@ DIRTYWRAP_PATH_PLACEHOLDERS = (
 
 DEFAULT_API = 35
 IS_WINDOWS = os.name == "nt"
+
+
+# CVE-2026-99235 profiles are the single target authority: build.py discovers
+# every profiles/*.profile, compiles the matching guard module, and generates
+# the native C++ target table embedding both values and guard module bytes.
+CVE99235_PROFILE_REQUIRED = (
+    "release",
+    "worker_link",
+    "selinux_link",
+    "raw_event_synth",
+    "clock_zero",
+    "global_trace",
+    "init_task",
+    "kaslr_idx",
+    "uhid_waitq_self",
+    "uhid_serial_read_base_off",
+    "uhid_input_buf_data_off",
+    "ts_off_tasks",
+    "ts_off_pid",
+    "ts_off_real_cred",
+    "ts_off_cred",
+    "ts_off_comm",
+    "l_te_reg",
+    "l_global",
+    "l_named",
+    "l_dyn_event_list",
+    "l_thcmd",
+    "l_init_task",
+    "l_init_cred",
+    "l_selinux",
+    "l_oktf",
+    "t_cred",
+    "t_real_cred",
+    "t_tasks",
+    "t_pid",
+    "cred_off",
+    "capfull",
+)
+CVE99235_TARGET_NUMERIC_FIELDS = (
+    "worker_link", "selinux_link", "raw_event_synth", "clock_zero",
+    "global_trace", "init_task", "kaslr_idx", "uhid_waitq_self",
+    "uhid_serial_read_base_off", "uhid_input_buf_data_off",
+    "ts_off_tasks", "ts_off_pid", "ts_off_real_cred", "ts_off_cred", "ts_off_comm",
+    "l_te_reg", "l_global", "l_named", "l_dyn_event_list", "l_thcmd",
+    "l_init_task", "l_init_cred", "l_selinux", "l_oktf",
+    "t_cred", "t_real_cred", "t_tasks", "t_pid", "cred_off", "capfull",
+)
+# Keep the freestanding oracle / guard module build at the verified API 31
+# toolchain so their hashes stay reproducible across LSPrivilege API bumps.
+CVE99235_TOOLCHAIN_API = "31"
 
 
 @dataclass(frozen=True)
@@ -668,10 +722,12 @@ NATIVE_CXXFLAGS = [
     "-Wno-sign-compare",
     "-Wno-unused-function",
     "-Icore",
+    "-I../build/generated",
     '-DTARGET_CONFIG_H="kernel/target.h"',
     "-std=c++23",
     "-fno-rtti",
 ]
+NATIVE_C_CFLAGS = ["-O2", "-fPIE", "-Icore", "-DCVE99235_ORACLE_LIBRARY", "-Wno-unused-function"]
 NATIVE_LDFLAGS = ["-fPIE", "-pie", "-pthread", "-flto", "-static-libstdc++"]
 
 
@@ -706,11 +762,13 @@ def cmd_userspace(args: argparse.Namespace) -> None:
     assert ndk is not None
     api = str(args.api)
     build_dirtywrap_payloads(ndk, api)
+    generate_cve99235_native_targets(ndk, api)
     cxx = str(ndk_tool(ndk, "clang++"))
     cc = str(ndk_tool(ndk, f"aarch64-linux-android{api}-clang", cmd_on_windows=True))
     target_flag = f"--target=aarch64-linux-android{api}"
     sources = parse_makefile_cxx_srcs()
     asm_sources = parse_makefile_asm_srcs()
+    c_sources = parse_makefile_srcs("C_SRCS", ".c")
     hdr_mtime = newest_header_mtime()
     makefile_mtime = (USERSPACE_DIR / "Makefile").stat().st_mtime
 
@@ -744,7 +802,21 @@ def cmd_userspace(args: argparse.Namespace) -> None:
             obj_path.parent.mkdir(parents=True, exist_ok=True)
             compile_jobs.append((rel, obj_path, [cc, "-c", rel, "-o", str(obj_path)]))
 
-    total_sources = len(sources) + len(asm_sources)
+    for rel in c_sources:
+        src_path = USERSPACE_DIR / rel
+        obj_path = native_out / Path(rel).with_suffix(".o")
+        objs.append(obj_path)
+        need_build = (
+            not obj_path.is_file()
+            or obj_path.stat().st_mtime < max(src_path.stat().st_mtime, hdr_mtime, makefile_mtime)
+        )
+        if need_build:
+            obj_path.parent.mkdir(parents=True, exist_ok=True)
+            compile_jobs.append(
+                (rel, obj_path, [cc, target_flag, *NATIVE_C_CFLAGS, "-c", rel, "-o", str(obj_path)])
+            )
+
+    total_sources = len(sources) + len(asm_sources) + len(c_sources)
     if compile_jobs:
         print(f"+ [userspace] compiling {len(compile_jobs)}/{total_sources} native units (API {api})...", flush=True)
 
@@ -779,6 +851,169 @@ def cmd_userspace(args: argparse.Namespace) -> None:
         shutil.copy2(built, staged)
         strip = ndk_tool(ndk, "llvm-strip")
         run([str(strip), "--strip-all", str(staged)])
+        for stale in JNILIBS_ARM64.glob("libcve99235*.so"):
+            stale.unlink()
+
+
+def _cve99235_profiles() -> list[Path]:
+    profiles = sorted(CVE99235_PROFILES_DIR.glob("*.profile"))
+    if not profiles:
+        fail(f"no CVE-2026-99235 profiles found in {CVE99235_PROFILES_DIR}")
+    return profiles
+
+
+def _parse_cve99235_profile(profile: Path) -> dict[str, str]:
+    if not profile.is_file():
+        fail(f"missing CVE-2026-99235 profile: {profile}")
+    values: dict[str, str] = {}
+    for raw in profile.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            fail(f"invalid CVE-2026-99235 profile line in {profile}: {raw!r}")
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if not key or not value:
+            fail(f"empty CVE-2026-99235 profile key/value in {profile}: {raw!r}")
+        if key in values:
+            fail(f"duplicate CVE-2026-99235 profile key {key!r} in {profile}")
+        values[key] = value
+    missing = [key for key in CVE99235_PROFILE_REQUIRED if key not in values]
+    if missing:
+        fail(f"CVE-2026-99235 profile {profile} missing keys: {', '.join(missing)}")
+    release = values["release"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", release):
+        fail(f"invalid CVE-2026-99235 release token in {profile}: {release!r}")
+    for key in CVE99235_TARGET_NUMERIC_FIELDS:
+        try:
+            number = int(values[key], 0)
+        except ValueError:
+            fail(f"invalid integer {key}={values[key]!r} in {profile}")
+        if number < 0 or number >= (1 << 64):
+            fail(f"out-of-range {key}={values[key]!r} in {profile}")
+    return values
+
+
+def _build_cve99235_guard_ko(
+    ndk: Path, api: str, target_name: str, release: str
+) -> Path:
+    source_dir = CVE99235_DIR / "tools" / "guard-cleanup"
+    c_source = source_dir / "guard_cleanup.c"
+    asm_source = source_dir / "guard_cleanup.S"
+    if not c_source.is_file() or not asm_source.is_file():
+        fail(f"missing CVE-2026-99235 guard cleanup sources in {source_dir}")
+    out_dir = CVE99235_BUILD_DIR / target_name / "guard"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    toolchain_api = CVE99235_TOOLCHAIN_API
+    clang = ndk_tool(ndk, f"aarch64-linux-android{toolchain_api}-clang", cmd_on_windows=True)
+    ld_lld = ndk_tool(ndk, "ld.lld")
+    cflags = [
+        f"--target=aarch64-linux-android{toolchain_api}",
+        "-ffreestanding",
+        "-fno-pic",
+        "-fno-pie",
+        "-fno-common",
+        "-fno-builtin",
+        "-fno-stack-protector",
+        "-fno-asynchronous-unwind-tables",
+        "-fno-unwind-tables",
+        "-O2",
+        "-mcmodel=large",
+        "-mstrict-align",
+        "-mno-outline-atomics",
+        "-mbranch-protection=standard",
+        "-fsanitize=kcfi",
+        "-fsanitize-cfi-icall-experimental-normalize-integers",
+        f'-DVERMAGIC_RELEASE="{release}"',
+    ]
+    ko_obj = out_dir / "guard_cleanup.o"
+    asm_obj = out_dir / "guard_cleanup_asm.o"
+    run([str(clang), *cflags, "-c", str(c_source), "-o", str(ko_obj)], cwd=ROOT)
+    run([str(clang), *cflags, "-c", str(asm_source), "-o", str(asm_obj)], cwd=ROOT)
+    output = out_dir / "guard_cleanup.ko"
+    run(
+        [
+            str(ld_lld),
+            "-r",
+            "--build-id=none",
+            "-o",
+            str(output),
+            str(ko_obj),
+            str(asm_obj),
+        ],
+        cwd=ROOT,
+    )
+    return output
+
+
+def _c_byte_array(name: str, data: bytes) -> list[str]:
+    lines = [f"inline constexpr unsigned char {name}[] = {{"]
+    for offset in range(0, len(data), 16):
+        chunk = ", ".join(f"0x{byte:02x}" for byte in data[offset:offset + 16])
+        lines.append(f"    {chunk},")
+    lines.append("};")
+    return lines
+
+
+def generate_cve99235_native_targets(ndk: Path, api: str) -> Path:
+    """Compile guard KOs from source and generate the native target table.
+
+    profiles/*.profile remain the single target authority; the generated header
+    embeds their values plus the source-built guard cleanup modules so the
+    native C++ backend needs no Rust helper, external assets or runtime profile
+    files on the device.
+    """
+    output = CVE99235_GENERATED_DIR / "cve_99235_targets.generated.hpp"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    arrays: list[str] = []
+    entries: list[str] = []
+    seen_releases: set[str] = set()
+    for index, profile in enumerate(_cve99235_profiles()):
+        values = _parse_cve99235_profile(profile)
+        release = values["release"]
+        if release in seen_releases:
+            fail(f"duplicate CVE-2026-99235 profile release {release!r}")
+        seen_releases.add(release)
+        target_name = profile.stem
+        guard_ko = _build_cve99235_guard_ko(ndk, api, target_name, release)
+        ko_bytes = guard_ko.read_bytes()
+        array_name = f"kGuardKo_{index}"
+        arrays.extend(_c_byte_array(array_name, ko_bytes))
+        fields = ",\n            ".join(
+            f"0x{int(values[key], 0):x}ULL" for key in CVE99235_TARGET_NUMERIC_FIELDS
+        )
+        entries.append(
+            "    {\n"
+            f'        "{target_name}",\n'
+            f'        "{release}",\n'
+            f"        {fields},\n"
+            f"        {array_name},\n"
+            f"        sizeof({array_name}),\n"
+            "    },"
+        )
+    header = [
+        "// Generated by build.py from third_party/cve_2026_99235/profiles/*.profile.",
+        "// Do not edit.",
+        '#include "session/backend/cve_2026_99235/target.hpp"',
+        "",
+        "namespace lsprivilege::session::backend::cve99235 {",
+        *arrays,
+        "",
+        "inline constexpr Target kTargets[] = {",
+        *entries,
+        "};",
+        "} // namespace lsprivilege::session::backend::cve99235",
+        "",
+    ]
+    output.write_text("\n".join(header), encoding="utf-8")
+    print(
+        f"+ [cve_2026_99235] generated {output.relative_to(ROOT).as_posix()} "
+        f"({len(entries)} native target(s))",
+        flush=True,
+    )
+    return output
 
 
 def cmd_extract(args: argparse.Namespace) -> None:
@@ -824,6 +1059,10 @@ def cmd_apk(args: argparse.Namespace) -> None:
     if not args.skip_native:
         cmd_userspace(argparse.Namespace(api=args.api, no_stage=False))
         cmd_extract(argparse.Namespace(api=args.api, android=True, features=[], no_stage=False))
+    else:
+        JNILIBS_ARM64.mkdir(parents=True, exist_ok=True)
+        for stale in JNILIBS_ARM64.glob("libcve99235*.so"):
+            stale.unlink()
 
     task = "assembleRelease" if args.release else "assembleDebug"
     gradle_args = list(args.gradle_arg or [])
@@ -887,6 +1126,7 @@ def cmd_lint(args: argparse.Namespace) -> None:
     ndk, _ = resolve_ndk(props, required=True)
     assert ndk is not None
     api = str(args.api)
+    generate_cve99235_native_targets(ndk, api)
     tidy_path, sysroot = resolve_clang_tidy(ndk, props)
     tidy = str(tidy_path)
     sources = parse_makefile_cxx_srcs()
@@ -901,6 +1141,7 @@ def cmd_lint(args: argparse.Namespace) -> None:
             "-std=c++23",
             "-fno-rtti",
             "-Icore",
+            "-I../build/generated",
             f"--target=aarch64-linux-android{api}",
             f"--sysroot={sysroot.as_posix()}",
             '-DTARGET_CONFIG_H="kernel/target.h"',

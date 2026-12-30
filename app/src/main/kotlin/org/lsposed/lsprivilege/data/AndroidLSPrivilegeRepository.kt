@@ -205,7 +205,10 @@ class AndroidLSPrivilegeRepository(context: Context) : LSPrivilegeRepository {
             )
         }
         val dirtyRecord = activeDirtyBootRecord()
-        val exactMatch = isKernelSupported()
+        val exactMatchedStrategy = evaluated.any {
+            it.isMatched && it.descriptor.tier == StrategyTier.EXACT_VERIFIED
+        }
+        val exactMatch = isKernelSupported() || exactMatchedStrategy
         val hasGenericMatch = queue.any { it.descriptor.tier != StrategyTier.EXACT_VERIFIED }
         val supportState = when {
             dirtyRecord != null -> SupportState.DIRTY_REBOOT_REQUIRED

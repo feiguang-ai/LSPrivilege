@@ -69,6 +69,8 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
 
       - name: Cache Cargo
         uses: actions/cache@v6
@@ -146,6 +148,29 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           python3 build.py apk --release --no-daemon
+
+      - name: Verify CVE-2026-99235 native in-process backend
+        run: |
+          if git ls-files third_party/cve_2026_99235 | grep -E '(\.so|\.ko|\.o)$|(^|/)(prebuilt|driver/assets)/'; then
+            echo "prebuilt or generated CVE-2026-99235 assets must not be tracked" >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import sys
+          import build
+
+          helpers = list(build.JNILIBS_ARM64.glob("libcve99235*.so"))
+          if helpers:
+              sys.exit(f"independent CVE-2026-99235 helper binaries must not be staged: {helpers}")
+          header = build.CVE99235_GENERATED_DIR / "cve_99235_targets.generated.hpp"
+          if not header.is_file():
+              sys.exit("missing generated CVE-2026-99235 native target table")
+          profiles = build._cve99235_profiles()
+          print(
+              f"verified native in-process CVE-2026-99235 backend "
+              f"({len(profiles)} profile target(s), no helper binaries)"
+          )
+          PY
 
       - name: Build CLI extractors (Linux & Android HTTP) and export profiles
         env:

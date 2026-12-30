@@ -22,6 +22,7 @@ int32_t main(void) {
     assert(runtime::backend_available(BackendKind::Cve2026_43499));
     assert(!runtime::backend_available(BackendKind::Cve2026_64560));
     assert(runtime::backend_available(BackendKind::Cve2026_145930));
+    assert(runtime::backend_available(BackendKind::Cve2026_99235));
 
     for (MiddlewareKind kind : {MiddlewareKind::TcpZerocopy, MiddlewareKind::SelectStack,
                                 MiddlewareKind::MulticastWaiter}) {
@@ -36,6 +37,8 @@ int32_t main(void) {
         {FrontendKind::RootChild, BackendKind::Cve2026_43499, MiddlewareKind::SelectStack}));
     assert(runtime::selection_supported(
         {FrontendKind::UmhForward, BackendKind::Cve2026_145930, MiddlewareKind::Auto}));
+    assert(runtime::selection_supported(
+        {FrontendKind::RootChild, BackendKind::Cve2026_99235, MiddlewareKind::Auto}));
     assert(!runtime::selection_supported(
         {FrontendKind::RootChild, BackendKind::Cve2026_43499, MiddlewareKind::Auto}));
     assert(!runtime::selection_supported(
@@ -67,7 +70,7 @@ int32_t main(void) {
      * umh_forward x cve_2026_145930 x Auto. */
     const FrontendKind frontends[] = {FrontendKind::RootChild, FrontendKind::UmhForward};
     const BackendKind backends[] = {BackendKind::Cve2026_43499, BackendKind::Cve2026_64560,
-                                    BackendKind::Cve2026_145930};
+                                    BackendKind::Cve2026_145930, BackendKind::Cve2026_99235};
     const MiddlewareKind middlewares[] = {MiddlewareKind::TcpZerocopy, MiddlewareKind::SelectStack,
                                           MiddlewareKind::MulticastWaiter, MiddlewareKind::Auto};
     int32_t catalogued = 0;
@@ -80,6 +83,8 @@ int32_t main(void) {
                     (f == FrontendKind::RootChild && b == BackendKind::Cve2026_43499 &&
                      real_middleware) ||
                     (f == FrontendKind::UmhForward && b == BackendKind::Cve2026_145930 &&
+                     m == MiddlewareKind::Auto) ||
+                    (f == FrontendKind::RootChild && b == BackendKind::Cve2026_99235 &&
                      m == MiddlewareKind::Auto);
                 assert(runtime::combination_supported(s) == expected);
                 assert(runtime::selection_supported(s) == expected);
@@ -89,7 +94,7 @@ int32_t main(void) {
             }
         }
     }
-    assert(catalogued == 4);
+    assert(catalogued == 5);
     assert(runtime::combination_supported(
         {FrontendKind::RootChild, BackendKind::Cve2026_43499, MiddlewareKind::TcpZerocopy}));
     assert(runtime::combination_supported(
@@ -98,6 +103,8 @@ int32_t main(void) {
         {FrontendKind::RootChild, BackendKind::Cve2026_43499, MiddlewareKind::MulticastWaiter}));
     assert(runtime::combination_supported(
         {FrontendKind::UmhForward, BackendKind::Cve2026_145930, MiddlewareKind::Auto}));
+    assert(runtime::combination_supported(
+        {FrontendKind::RootChild, BackendKind::Cve2026_99235, MiddlewareKind::Auto}));
     assert(!runtime::combination_supported(
         {FrontendKind::RootChild, BackendKind::Cve2026_43499, MiddlewareKind::Auto}));
     assert(!runtime::combination_supported(
@@ -130,6 +137,10 @@ int32_t main(void) {
                 MiddlewareKind::Auto}) ==
            runtime::DispatchTarget::UmhForward_Cve145930_NoMiddleware);
     assert(runtime::dispatch_target(
+               {FrontendKind::RootChild, BackendKind::Cve2026_99235,
+                MiddlewareKind::Auto}) ==
+           runtime::DispatchTarget::RootChild_Cve202699235_NoMiddleware);
+    assert(runtime::dispatch_target(
                {FrontendKind::RootChild, BackendKind::Cve2026_43499,
                 MiddlewareKind::Auto}) == runtime::DispatchTarget::None);
     assert(runtime::dispatch_target(
@@ -161,6 +172,10 @@ int32_t main(void) {
                       MiddlewareKind::Auto) ==
                   runtime::DispatchTarget::UmhForward_Cve145930_NoMiddleware);
     static_assert(runtime::dispatch_target_of(
+                      FrontendKind::RootChild, BackendKind::Cve2026_99235,
+                      MiddlewareKind::Auto) ==
+                  runtime::DispatchTarget::RootChild_Cve202699235_NoMiddleware);
+    static_assert(runtime::dispatch_target_of(
                       FrontendKind::RootChild, BackendKind::Cve2026_43499,
                       MiddlewareKind::Auto) == runtime::DispatchTarget::None);
     static_assert(runtime::dispatch_target_of(
@@ -182,6 +197,7 @@ int32_t main(void) {
     assert(runtime::backend_name(BackendKind::Cve2026_43499) == "cve_2026_43499");
     assert(runtime::backend_name(BackendKind::Cve2026_64560) == "cve_2026_64560");
     assert(runtime::backend_name(BackendKind::Cve2026_145930) == "cve_2026_145930");
+    assert(runtime::backend_name(BackendKind::Cve2026_99235) == "cve_2026_99235");
     assert(runtime::middleware_name(MiddlewareKind::MulticastWaiter) == "multicast_waiter");
     assert(runtime::middleware_name(MiddlewareKind::Auto) == "auto");
 
